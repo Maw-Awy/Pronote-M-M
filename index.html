@@ -1,0 +1,1005 @@
+```html
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pronote Sync — Comparateur d'Emplois du Temps</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        pronote: {
+                            bg: '#121417',
+                            card: '#1b1e23',
+                            surface: '#23272e',
+                            border: '#2e333c',
+                            green: '#0d8a6a',
+                            emerald: '#10b981',
+                            emeraldLight: '#34d399',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #121417;
+            color: #f3f4f6;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121417;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e333c;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #10b981;
+        }
+        /* Diagonal stripe pattern for free time overlap */
+        .overlap-pattern {
+            background-image: repeating-linear-gradient(
+                -45deg,
+                rgba(16, 185, 129, 0.14),
+                rgba(16, 185, 129, 0.14) 8px,
+                rgba(16, 185, 129, 0.05) 8px,
+                rgba(16, 185, 129, 0.05) 16px
+            );
+        }
+        .meal-pattern {
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(156, 163, 175, 0.08),
+                rgba(156, 163, 175, 0.08) 6px,
+                transparent 6px,
+                transparent 12px
+            );
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-pronote-bg text-gray-100 selection:bg-pronote-emerald selection:text-white">
+
+    <!-- En-tête style Pronote -->
+    <header class="bg-gradient-to-r from-[#096b52] via-[#0d8a6a] to-[#0a7459] shadow-lg sticky top-0 z-30 border-b border-emerald-400/20">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shadow-inner">
+                    <i data-lucide="calendar-heart" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Pronote Sync</h1>
+                        <span id="weekBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-black/25 text-emerald-100 border border-white/15">
+                            Semaine B
+                        </span>
+                    </div>
+                    <p class="text-xs text-emerald-100/90">Comparateur de créneaux libres côte à côte</p>
+                </div>
+            </div>
+
+            <!-- Actions rapides -->
+            <div class="flex items-center gap-2">
+                <button onclick="openModal()" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-95 transition text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-xl border border-white/20 shadow-sm">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Ajouter un cours</span>
+                </button>
+                <button onclick="resetData()" title="Réinitialiser les données" class="p-2 rounded-xl bg-black/20 hover:bg-black/35 text-emerald-100 transition border border-white/10">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-2 sm:px-6 py-4 space-y-4">
+
+        <!-- Sélecteur de jours -->
+        <section class="bg-pronote-card border border-pronote-border rounded-2xl p-2 shadow-md">
+            <div class="flex items-center justify-between gap-2 mb-2 px-1">
+                <button onclick="changeDay(-1)" class="p-2 rounded-xl bg-pronote-surface hover:bg-pronote-border text-gray-300 transition">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <div class="text-center">
+                    <h2 id="currentDayTitle" class="text-base sm:text-lg font-bold text-white">Jeudi 03 déc.</h2>
+                    <p id="currentDaySubtitle" class="text-xs text-emerald-400 font-medium">Semaine B • Comparaison complète</p>
+                </div>
+                <button onclick="changeDay(1)" class="p-2 rounded-xl bg-pronote-surface hover:bg-pronote-border text-gray-300 transition">
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Pilules de navigation rapide -->
+            <div id="dayTabs" class="flex overflow-x-auto gap-1.5 pb-1 pt-1 no-scrollbar">
+                <!-- Généré dynamiquement par JS -->
+            </div>
+        </section>
+
+        <!-- Encart Résumé des Créneaux Communs (Détection Automatique) -->
+        <section id="overlapSummaryCard" class="bg-gradient-to-br from-[#132a24] to-[#172026] border border-emerald-500/40 rounded-2xl p-4 shadow-lg relative overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <div class="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 shrink-0 mt-0.5">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-emerald-300 flex items-center gap-2">
+                            Créneaux pour se voir ce jour-là
+                        </h3>
+                        <div id="overlapSummaryText" class="text-xs sm:text-sm text-gray-200 mt-1 space-y-1">
+                            <!-- Rempli dynamiquement -->
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 text-[11px] text-gray-400 shrink-0 bg-black/25 px-3 py-2 rounded-xl border border-white/5">
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm bg-emerald-500/40 border border-emerald-400 inline-block"></span>
+                        Libre ensemble
+                    </span>
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-sm bg-gray-600/40 border border-gray-500 inline-block"></span>
+                        Repas / Trou
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- En-têtes des deux colonnes -->
+        <div class="grid grid-cols-[44px_1fr_1fr] sm:grid-cols-[64px_1fr_1fr] gap-2 sm:gap-4 sticky top-[62px] z-20 bg-pronote-bg/95 backdrop-blur-md py-2 border-b border-pronote-border">
+            <div class="flex items-center justify-center text-[11px] font-semibold text-gray-500 uppercase">
+                Heure
+            </div>
+            <!-- Profil 1 : Maxime -->
+            <div class="bg-pronote-card border border-pronote-border rounded-xl p-2 sm:p-3 flex items-center justify-between gap-2 shadow-sm">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white font-bold text-xs sm:text-sm shrink-0 shadow">
+                        ML
+                    </div>
+                    <div class="truncate">
+                        <div class="text-xs sm:text-sm font-bold text-white truncate">LESIEUR Maxime</div>
+                        <div class="text-[10px] sm:text-xs text-emerald-400 font-medium">Classe 1MCV</div>
+                    </div>
+                </div>
+                <span id="maximeHoursBadge" class="hidden sm:inline-block text-[11px] bg-pronote-surface text-gray-300 px-2 py-0.5 rounded-lg border border-pronote-border">
+                    -
+                </span>
+            </div>
+
+            <!-- Profil 2 -->
+            <div class="bg-pronote-card border border-pronote-border rounded-xl p-2 sm:p-3 flex items-center justify-between gap-2 shadow-sm">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-500 flex items-center justify-center text-white font-bold text-xs sm:text-sm shrink-0 shadow">
+                        P2
+                    </div>
+                    <div class="truncate">
+                        <div class="text-xs sm:text-sm font-bold text-white truncate">Profil 2 (2nde)</div>
+                        <div class="text-[10px] sm:text-xs text-purple-300 font-medium">2nde • Italien LV2</div>
+                    </div>
+                </div>
+                <span id="p2HoursBadge" class="hidden sm:inline-block text-[11px] bg-pronote-surface text-gray-300 px-2 py-0.5 rounded-lg border border-pronote-border">
+                    -
+                </span>
+            </div>
+        </div>
+
+        <!-- Grille Horaire Synchronisée Côte à Côte (08h00 à 18h00) -->
+        <section class="bg-pronote-card border border-pronote-border rounded-2xl p-2 sm:p-4 shadow-xl overflow-hidden">
+            <div id="timelineWrapper" class="relative grid grid-cols-[44px_1fr_1fr] sm:grid-cols-[64px_1fr_1fr] gap-2 sm:gap-4" style="height: 840px;">
+                
+                <!-- Colonne 0 : Échelle des heures (08h00 -> 18h00 = 10h = 600 min -> 1.4px/min = 840px) -->
+                <div id="timeAxis" class="relative h-full select-none border-r border-pronote-border/60 pr-1 sm:pr-2">
+                    <!-- Repères horaires injectés par JS -->
+                </div>
+
+                <!-- Colonne 1 : Emploi du temps Maxime -->
+                <div id="colMaxime" class="relative h-full bg-[#16191d] rounded-xl border border-pronote-border/50 overflow-hidden">
+                    <!-- Lignes de fond + blocs cours/trous/overlaps -->
+                </div>
+
+                <!-- Colonne 2 : Emploi du temps Profil 2 -->
+                <div id="colProfil2" class="relative h-full bg-[#16191d] rounded-xl border border-pronote-border/50 overflow-hidden">
+                    <!-- Lignes de fond + blocs cours/trous/overlaps -->
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modale d'ajout / édition de cours -->
+    <div id="courseModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-pronote-card border border-pronote-border rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-pronote-border pb-3">
+                <h3 id="modalTitle" class="text-base font-bold text-white flex items-center gap-2">
+                    <i data-lucide="calendar-plus" class="w-5 h-5 text-emerald-400"></i>
+                    <span>Ajouter un créneau</span>
+                </h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="courseForm" onsubmit="saveCourse(event)" class="space-y-3 text-sm">
+                <input type="hidden" id="editIndex" value="-1">
+                
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-1">Personne concernée</label>
+                    <select id="personSelect" class="w-full bg-pronote-surface border border-pronote-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                        <option value="maxime">LESIEUR Maxime (1MCV)</option>
+                        <option value="profil2">Profil 2 (2nde)</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1">Heure de début</label>
+                        <input type="time" id="startTime" min="08:00" max="17:55" required value="10:10" class="w-full bg-pronote-surface border border-pronote-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1">Heure de fin</label>
+                        <input type="time" id="endTime" min="08:05" max="18:00" required value="12:05" class="w-full bg-pronote-surface border border-pronote-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-gray-400 mb-1">Type de créneau</label>
+                    <select id="typeSelect" class="w-full bg-pronote-surface border border-pronote-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                        <option value="course">Cours (Occupé)</option>
+                        <option value="meal">Pause repas (Disponible)</option>
+                        <option value="free">Pas de cours / Trou (Disponible)</option>
+                    </select>
+                </div>
+
+                <div id="courseDetailsFields" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1">Matière</label>
+                        <input type="text" id="subjectInput" placeholder="Ex: MATHEMATIQUES" class="w-full bg-pronote-surface border border-pronote-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1">Professeur</label>
+                            <input type="text" id="teacherInput" placeholder="Ex: NATOLI F." class="w-full bg-pronote-surface border border-pronote-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-400 mb-1">Salle</label>
+                            <input type="text" id="roomInput" placeholder="Ex: S106" class="w-full bg-pronote-surface border border-pronote-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1">Couleur de la barre</label>
+                        <select id="colorSelect" class="w-full bg-pronote-surface border border-pronote-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                            <option value="#ef4444">Rouge / Orange vif (Pro / EPS)</option>
+                            <option value="#38bdf8">Bleu ciel (Français / Hist-Géo)</option>
+                            <option value="#a3e635">Vert citron (LV2)</option>
+                            <option value="#c084fc">Violet (Anglais / SVT)</option>
+                            <option value="#f472b6">Rose (Physique-Chimie)</option>
+                            <option value="#fb923c">Orange (Histoire-Géo)</option>
+                            <option value="#9ca3af">Gris clair (Maths / Éco / Projet)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-3 border-t border-pronote-border">
+                    <button type="button" id="deleteBtn" onclick="deleteCourse()" class="hidden text-xs font-semibold text-red-400 hover:text-red-300 px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/20">
+                        Supprimer
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" onclick="closeModal()" class="text-xs font-medium text-gray-300 hover:text-white px-4 py-2 rounded-xl bg-pronote-surface">
+                            Annuler
+                        </button>
+                        <button type="submit" class="text-xs font-semibold text-white px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 shadow">
+                            Enregistrer
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-emerald-600 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-xl border border-emerald-400/30 flex items-center gap-2">
+        <i data-lucide="check-circle" class="w-4 h-4"></i>
+        <span id="toastMessage">Action effectuée</span>
+    </div>
+
+    <script>
+        // --- DONNÉES EXTRAITES DES CAPTURES PRONOTE ---
+        const DEFAULT_SCHEDULE = [
+            {
+                id: 'demain',
+                shortLabel: 'Lundi / Demain',
+                fullTitle: 'Lundi / Demain',
+                week: 'Semaine B',
+                hasMaximeData: true,
+                maxime: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'FRANCAIS, HIST-GEO, EMC', teacher: 'MORIN A.', room: 'S106', color: '#38bdf8' },
+                    { start: '09:00', end: '09:55', type: 'course', subject: 'ARTS APPL.CULT.ARTIS', teacher: 'GENRE L. [1MCV]', room: 'A202', color: '#9ca3af' },
+                    { start: '10:10', end: '11:05', type: 'course', subject: 'REALISATION PROJET', teacher: 'GENRE L. [1MCV]', room: 'A202', color: '#9ca3af' },
+                    { start: '11:10', end: '12:05', type: 'course', subject: 'ANGLAIS LV1', teacher: 'CLAIN Q. [1MCV]', room: 'S006', color: '#c084fc' },
+                    { start: '12:10', end: '13:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '13:10', end: '15:05', type: 'course', subject: 'Enseignement PRO BacPro', teacher: 'GALLICE D. [1MCV]', room: 'S101/103', badge: 'Devoir sur table', color: '#ef4444' },
+                    { start: '15:10', end: '16:10', type: 'course', subject: 'ALLEMAND LV2', teacher: 'SIRON F.', room: 'A205', color: '#a3e635' }
+                ],
+                profil2: [
+                    { start: '08:00', end: '09:30', type: 'course', subject: 'HISTOIRE-GEOGRAPHIE', teacher: 'MARTINET S.', room: 'S001', color: '#fb923c' },
+                    { start: '09:30', end: '13:10', type: 'free', subject: 'Pas de cours / Repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '13:10', end: '14:05', type: 'course', subject: 'PHYSIQUE-CHIMIE', teacher: 'JONES Y.', room: 'S010', color: '#f472b6' },
+                    { start: '14:10', end: '15:05', type: 'course', subject: 'MATHEMATIQUES', teacher: 'MICHAL C.', room: 'T15', color: '#9ca3af' },
+                    { start: '15:10', end: '17:10', type: 'course', subject: 'FRANCAIS', teacher: 'MEHL E.', room: 'S008', color: '#2dd4bf' }
+                ]
+            },
+            {
+                id: 'mar-01',
+                shortLabel: 'Mar. 01 déc.',
+                fullTitle: 'Mardi 01 déc.',
+                week: 'Semaine B',
+                hasMaximeData: true,
+                maxime: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'ALLEMAND LV2', teacher: 'SIRON F.', room: 'A205', color: '#a3e635' },
+                    { start: '09:00', end: '11:05', type: 'course', subject: 'Enseignement PRO BacPro', teacher: 'GALLICE D. [1MCV]', room: 'S101/103', color: '#ef4444' },
+                    { start: '11:10', end: '11:35', type: 'free', subject: 'Pas de cours', teacher: '', room: '', color: '#6b7280' },
+                    { start: '11:35', end: '12:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '12:10', end: '13:10', type: 'course', subject: 'MATHEMATIQUES', teacher: 'NATOLI F. [1MCV]', room: 'S111 INFO', color: '#9ca3af' },
+                    { start: '13:10', end: '14:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '14:10', end: '15:05', type: 'course', subject: 'ECONOMIE-DROIT', teacher: 'LASSAGNE I. [1MCV]', room: 'S105/107', badge: 'Cours modifié', color: '#9ca3af' },
+                    { start: '15:10', end: '16:40', type: 'course', subject: 'Enseignement PRO BacPro', teacher: 'LASSAGNE I. [1MCV]', room: 'S101/103', color: '#ef4444' }
+                ],
+                profil2: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'ITALIEN LV2', teacher: 'JOBIN E. [2ITA4]', room: 'A108', color: '#84cc16' },
+                    { start: '09:00', end: '10:40', type: 'course', subject: 'SCIENCES VIE & TERRE', teacher: 'LE ROLLE J. [2 4P2]', room: 'S205', color: '#c084fc' },
+                    { start: '10:40', end: '12:10', type: 'course', subject: 'PHYSIQUE-CHIMIE', teacher: 'JONES Y. [2 4P2]', room: 'S210', color: '#f472b6' },
+                    { start: '12:10', end: '14:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '14:10', end: '15:10', type: 'free', subject: 'Pas de cours', teacher: '', room: '', color: '#6b7280' },
+                    { start: '15:10', end: '16:10', type: 'course', subject: 'MATHEMATIQUES', teacher: 'MICHAL C.', room: 'T15', color: '#9ca3af' }
+                ]
+            },
+            {
+                id: 'mer-02',
+                shortLabel: 'Mer. 02 déc.',
+                fullTitle: 'Mercredi 02 déc.',
+                week: 'Semaine B',
+                hasMaximeData: true,
+                maxime: [
+                    { start: '08:00', end: '09:55', type: 'course', subject: 'ED.PHYSIQUE & SPORT.', teacher: 'CAILLAT N.', room: 'Gymnase', color: '#f97316' },
+                    { start: '10:10', end: '11:05', type: 'course', subject: 'PREVENT.-SANTE-ENV.', teacher: 'FERRIE H. [1MCV]', room: 'T03', color: '#9ca3af' },
+                    { start: '11:10', end: '12:05', type: 'course', subject: 'SOUTIEN AU PARCOURS', teacher: 'MORIN A. [1MCV]', room: 'C01 INFO', color: '#9ca3af' }
+                ],
+                profil2: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'ITALIEN LV2', teacher: 'JOBIN E. [2ITA4]', room: 'A108', color: '#84cc16' },
+                    { start: '09:00', end: '09:55', type: 'course', subject: 'ENS. MORAL & CIVIQUE', teacher: 'MEHL E.', room: 'S005', color: '#fb923c' },
+                    { start: '10:10', end: '11:05', type: 'course', subject: 'FRANCAIS', teacher: 'MEHL E. [2 4P2]', room: 'S005', color: '#2dd4bf' },
+                    { start: '11:10', end: '12:05', type: 'course', subject: 'SC. ECONO.& SOCIALES', teacher: 'FICHET P. [2 4P2]', room: 'S013', color: '#9ca3af' }
+                ]
+            },
+            {
+                id: 'jeu-03',
+                shortLabel: 'Jeu. 03 déc.',
+                fullTitle: 'Jeudi 03 déc.',
+                week: 'Semaine B',
+                hasMaximeData: true,
+                maxime: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'MATHEMATIQUES', teacher: 'NATOLI F.', room: 'S113', color: '#9ca3af' },
+                    { start: '09:00', end: '09:55', type: 'course', subject: 'REALISATION PROJET', teacher: 'GALLICE D. [1MCV]', room: 'S101/103', color: '#9ca3af' },
+                    { start: '10:10', end: '12:05', type: 'course', subject: 'Enseignement PRO BacPro', teacher: 'LASSAGNE I. [1MCV]', room: 'S101/103', color: '#ef4444' },
+                    { start: '12:10', end: '14:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '14:10', end: '14:40', type: 'free', subject: 'Pas de cours', teacher: '', room: '', color: '#6b7280' },
+                    { start: '14:40', end: '16:10', type: 'course', subject: 'FRANCAIS, HIST-GEO, EMC', teacher: 'MORIN A. [1MCV]', room: 'S106', color: '#38bdf8' },
+                    { start: '16:15', end: '17:10', type: 'course', subject: 'ANGLAIS LV1', teacher: 'CLAIN Q.', room: 'A206', color: '#c084fc' }
+                ],
+                profil2: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'PHYSIQUE-CHIMIE', teacher: 'JONES Y.', room: 'S110', color: '#f472b6' },
+                    { start: '09:00', end: '09:55', type: 'course', subject: 'ANGLAIS LV1', teacher: 'QUINTENS M. [2AGL]', room: 'A102', color: '#c084fc' },
+                    { start: '10:10', end: '11:05', type: 'course', subject: 'SC. ECONO.& SOCIALES', teacher: 'FICHET P.', room: 'CDI, S013', badge: 'Changement de salle', color: '#9ca3af' },
+                    { start: '11:10', end: '12:05', type: 'course', subject: 'HISTOIRE-GEOGRAPHIE', teacher: 'MARTINET S.', room: 'S001', color: '#fb923c' },
+                    { start: '12:10', end: '13:10', type: 'course', subject: 'ITALIEN LV2', teacher: 'JOBIN E. [2ITA4]', room: 'A108', color: '#84cc16' },
+                    { start: '13:10', end: '14:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '14:10', end: '15:10', type: 'free', subject: 'Pas de cours', teacher: '', room: '', color: '#6b7280' },
+                    { start: '15:10', end: '17:10', type: 'course', subject: 'MATHEMATIQUES', teacher: 'MICHAL C.', room: 'T15', color: '#9ca3af' }
+                ]
+            },
+            {
+                id: 'ven-04',
+                shortLabel: 'Ven. 04 déc.',
+                fullTitle: 'Vendredi 04 déc.',
+                week: 'Semaine B',
+                hasMaximeData: true,
+                maxime: [
+                    { start: '08:00', end: '09:00', type: 'free', subject: 'Pas de cours (Commence à 9h)', teacher: '', room: '', color: '#6b7280' },
+                    { start: '09:00', end: '09:55', type: 'course', subject: 'Enseignement PRO BacPro', teacher: 'GALLICE D. [1MCV]', room: 'S101/103', color: '#ef4444' },
+                    { start: '10:10', end: '12:05', type: 'course', subject: 'Enseignement PRO BacPro', teacher: 'LASSAGNE I. [1MCV]', room: 'S101/103', color: '#ef4444' },
+                    { start: '12:10', end: '13:05', type: 'course', subject: 'ECONOMIE-DROIT', teacher: 'LASSAGNE I. [1MCV]', room: 'S101/103', color: '#9ca3af' }
+                ],
+                profil2: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'FRANCAIS', teacher: 'MEHL E.', room: 'S012', color: '#2dd4bf' },
+                    { start: '09:00', end: '10:40', type: 'course', subject: 'ANGLAIS LV1', teacher: 'QUINTENS M. [2AGL]', room: 'A102', color: '#c084fc' },
+                    { start: '10:40', end: '12:10', type: 'course', subject: 'SC.NUMERIQ.TECHNOL.', teacher: 'CHABERT N. [2AGL]', room: 'C104 INFO', color: '#9ca3af' },
+                    { start: '12:10', end: '13:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '13:10', end: '15:05', type: 'course', subject: 'ED.PHYSIQUE & SPORT.', teacher: 'DUVAL A.', room: 'Gymnase', color: '#f97316' }
+                ]
+            },
+            {
+                id: 'mar-08',
+                shortLabel: 'Mar. 08 déc. (A)',
+                fullTitle: 'Mardi 08 déc.',
+                week: 'Semaine A',
+                hasMaximeData: false,
+                maxime: [],
+                profil2: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'FRANCAIS', teacher: 'MEHL E.', room: 'S008', color: '#2dd4bf' },
+                    { start: '09:00', end: '10:40', type: 'course', subject: 'PHYSIQUE-CHIMIE', teacher: 'JONES Y.', room: 'S010', color: '#f472b6' },
+                    { start: '10:40', end: '12:10', type: 'course', subject: 'SCIENCES VIE & TERRE', teacher: 'LE ROLLE J.', room: 'T13', color: '#c084fc' },
+                    { start: '12:10', end: '14:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '14:10', end: '15:10', type: 'free', subject: 'Pas de cours', teacher: '', room: '', color: '#6b7280' },
+                    { start: '15:10', end: '16:10', type: 'course', subject: 'MATHEMATIQUES', teacher: 'MICHAL C.', room: 'C102', badge: 'Changement de salle', color: '#9ca3af' }
+                ]
+            },
+            {
+                id: 'mer-09',
+                shortLabel: 'Mer. 09 déc. (A)',
+                fullTitle: 'Mercredi 09 déc.',
+                week: 'Semaine A',
+                hasMaximeData: false,
+                maxime: [],
+                profil2: [
+                    { start: '08:00', end: '09:00', type: 'course', subject: 'ITALIEN LV2', teacher: 'JOBIN E. [2ITA4]', room: 'A108', color: '#84cc16' },
+                    { start: '09:00', end: '10:10', type: 'free', subject: 'Pas de cours', teacher: '', room: '', color: '#6b7280' },
+                    { start: '10:10', end: '11:05', type: 'course', subject: 'FRANCAIS', teacher: 'MEHL E. [2 4P2]', room: 'S005', color: '#2dd4bf' },
+                    { start: '11:10', end: '12:05', type: 'course', subject: 'ITALIEN LV2', teacher: 'JOBIN E. [2ITA4]', room: 'A108', color: '#84cc16' }
+                ]
+            },
+            {
+                id: 'jeu-10',
+                shortLabel: 'Jeu. 10 déc. (A)',
+                fullTitle: 'Jeudi 10 déc.',
+                week: 'Semaine A',
+                hasMaximeData: false,
+                maxime: [],
+                profil2: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'PHYSIQUE-CHIMIE', teacher: 'JONES Y.', room: 'S110', color: '#f472b6' },
+                    { start: '09:00', end: '09:55', type: 'course', subject: 'ANGLAIS LV1', teacher: 'QUINTENS M. [2AGL]', room: 'A102', color: '#c084fc' },
+                    { start: '10:10', end: '11:05', type: 'course', subject: 'SC. ECONO.& SOCIALES', teacher: 'FICHET P.', room: 'S013', color: '#9ca3af' },
+                    { start: '11:10', end: '12:30', type: 'course', subject: 'HISTOIRE-GEOGRAPHIE', teacher: 'MARTINET S.', room: 'S001', color: '#fb923c' },
+                    { start: '13:10', end: '14:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '14:10', end: '15:10', type: 'free', subject: 'Pas de cours', teacher: '', room: '', color: '#6b7280' },
+                    { start: '15:10', end: '16:10', type: 'course', subject: 'MATHEMATIQUES', teacher: 'MICHAL C.', room: 'T15', color: '#9ca3af' },
+                    { start: '16:15', end: '17:10', type: 'course', subject: 'MATHEMATIQUES', teacher: 'MICHAL C.', room: 'T15', color: '#9ca3af' }
+                ]
+            },
+            {
+                id: 'ven-11',
+                shortLabel: 'Ven. 11 déc. (A)',
+                fullTitle: 'Vendredi 11 déc.',
+                week: 'Semaine A',
+                hasMaximeData: false,
+                maxime: [],
+                profil2: [
+                    { start: '08:00', end: '08:55', type: 'course', subject: 'FRANCAIS', teacher: 'MEHL E.', room: 'S012', color: '#2dd4bf' },
+                    { start: '09:00', end: '10:40', type: 'course', subject: 'ANGLAIS LV1', teacher: 'QUINTENS M. [2AGL]', room: 'A102', color: '#c084fc' },
+                    { start: '10:40', end: '12:10', type: 'course', subject: 'SC.NUMERIQ.TECHNOL.', teacher: 'CHABERT N. [2AGL]', room: 'C104 INFO', color: '#9ca3af' },
+                    { start: '12:10', end: '13:10', type: 'meal', subject: 'Pause repas', teacher: '', room: '', color: '#6b7280' },
+                    { start: '13:10', end: '15:05', type: 'course', subject: 'ED.PHYSIQUE & SPORT.', teacher: 'DUVAL A.', room: 'Gymnase', color: '#f97316' }
+                ]
+            }
+        ];
+
+        // État global
+        let scheduleData = JSON.parse(localStorage.getItem('pronote_sync_data')) || JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+        let currentDayIndex = 3; // Par défaut sur Jeudi 03 déc. (pour montrer l'exemple cité par l'utilisateur)
+
+        // Constantes d'affichage de la grille horaire (08h00 à 18h00)
+        const START_HOUR = 8;
+        const END_HOUR = 18;
+        const TOTAL_MINUTES = (END_HOUR - START_HOUR) * 60; // 600 min
+        const PX_PER_MIN = 1.4; // 840px de hauteur totale
+
+        // Utilitaires de conversion temps
+        function timeToMinutes(timeStr) {
+            const [h, m] = timeStr.split(':').map(Number);
+            return h * 60 + m;
+        }
+
+        function minutesToTime(mins) {
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            return `${String(h).padStart(2, '0')}h${String(m).padStart(2, '0')}`;
+        }
+
+        function formatDuration(mins) {
+            const h = Math.floor(mins / 60);
+            const m = mins % 60;
+            if (h > 0 && m > 0) return `${h}h${String(m).padStart(2, '0')}`;
+            if (h > 0) return `${h}h`;
+            return `${m} min`;
+        }
+
+        // Calcul des créneaux occupés vs libres (en incluant la fin de journée après le dernier cours)
+        function getFreeIntervals(events) {
+            // Un événement de type 'course' est considéré comme occupé.
+            // 'meal', 'free', ou l'absence de cours après la fin des cours sont considérés comme disponibles.
+            const busy = events
+                .filter(e => e.type === 'course')
+                .map(e => ({ start: timeToMinutes(e.start), end: timeToMinutes(e.end) }))
+                .sort((a, b) => a.start - b.start);
+
+            const dayStart = START_HOUR * 60; // 08h00
+            const dayEnd = END_HOUR * 60;     // 18h00
+
+            if (busy.length === 0) {
+                return [{ start: dayStart, end: dayEnd, isAfterSchool: false }];
+            }
+
+            const free = [];
+            let cursor = dayStart;
+
+            for (const block of busy) {
+                if (block.start > cursor) {
+                    // Ignorer les petites interclasses de <= 15 min (ex: 8h55 -> 9h00, 9h55 -> 10h10)
+                    if (block.start - cursor > 15) {
+                        free.push({ start: cursor, end: block.start, isBeforeSchool: cursor === dayStart });
+                    }
+                }
+                cursor = Math.max(cursor, block.end);
+            }
+
+            // Temps libre après le dernier cours jusqu'à 18h00
+            if (cursor < dayEnd) {
+                free.push({ start: cursor, end: dayEnd, isAfterSchool: true });
+            }
+
+            return free;
+        }
+
+        // Intersection des créneaux libres des 2 personnes
+        function computeCommonFreeSlots(maximeEvents, p2Events) {
+            const free1 = getFreeIntervals(maximeEvents);
+            const free2 = getFreeIntervals(p2Events);
+            const overlaps = [];
+
+            for (const f1 of free1) {
+                for (const f2 of free2) {
+                    const start = Math.max(f1.start, f2.start);
+                    const end = Math.min(f1.end, f2.end);
+                    // On retient les créneaux communs d'au moins 20 minutes
+                    if (end - start >= 20) {
+                        overlaps.push({
+                            start,
+                            end,
+                            duration: end - start,
+                            isAfterBoth: f1.isAfterSchool && f2.isAfterSchool,
+                            isBeforeBoth: f1.isBeforeSchool && f2.isBeforeSchool
+                        });
+                    }
+                }
+            }
+            return overlaps;
+        }
+
+        // Rendu des onglets de jours
+        function renderDayTabs() {
+            const container = document.getElementById('dayTabs');
+            container.innerHTML = '';
+
+            scheduleData.forEach((day, idx) => {
+                const isActive = idx === currentDayIndex;
+                const overlaps = (day.hasMaximeData || day.maxime.length > 0)
+                    ? computeCommonFreeSlots(day.maxime, day.profil2)
+                    : [];
+
+                const btn = document.createElement('button');
+                btn.onclick = () => {
+                    currentDayIndex = idx;
+                    renderAll();
+                };
+                btn.className = `px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 shrink-0 border ${
+                    isActive
+                        ? 'bg-pronote-green text-white border-emerald-400 shadow-md'
+                        : 'bg-pronote-surface text-gray-300 border-pronote-border hover:bg-pronote-border/70'
+                }`;
+
+                let dotHtml = '';
+                if (!day.hasMaximeData && day.maxime.length === 0) {
+                    dotHtml = `<span class="w-2 h-2 rounded-full bg-amber-400/80" title="Maxime non renseigné"></span>`;
+                } else if (overlaps.length > 0) {
+                    dotHtml = `<span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" title="Créneau commun disponible"></span>`;
+                } else {
+                    dotHtml = `<span class="w-2 h-2 rounded-full bg-gray-500" title="Aucun créneau commun"></span>`;
+                }
+
+                btn.innerHTML = `${dotHtml}<span>${day.shortLabel}</span>`;
+                container.appendChild(btn);
+            });
+        }
+
+        // Rendu de l'axe des heures (08h00 -> 18h00)
+        function renderTimeAxis() {
+            const axis = document.getElementById('timeAxis');
+            axis.innerHTML = '';
+            for (let h = START_HOUR; h <= END_HOUR; h++) {
+                const topPx = (h - START_HOUR) * 60 * PX_PER_MIN;
+                const label = document.createElement('div');
+                label.style.top = `${topPx}px`;
+                label.className = 'absolute right-1.5 sm:right-2 -translate-y-1/2 text-[10px] sm:text-xs font-semibold text-gray-400';
+                label.textContent = `${String(h).padStart(2, '0')}h00`;
+                axis.appendChild(label);
+            }
+        }
+
+        // Rendu d'une colonne d'emploi du temps
+        function renderColumn(containerId, events, personKey, overlaps, hasData) {
+            const col = document.getElementById(containerId);
+            col.innerHTML = '';
+
+            // 1. Lignes horizontales toutes les heures et demi-heures
+            for (let h = START_HOUR; h <= END_HOUR; h++) {
+                const topPx = (h - START_HOUR) * 60 * PX_PER_MIN;
+                const line = document.createElement('div');
+                line.style.top = `${topPx}px`;
+                line.className = 'absolute left-0 right-0 border-t border-pronote-border/60 pointer-events-none';
+                col.appendChild(line);
+
+                if (h < END_HOUR) {
+                    const halfLine = document.createElement('div');
+                    halfLine.style.top = `${topPx + 30 * PX_PER_MIN}px`;
+                    halfLine.className = 'absolute left-0 right-0 border-t border-dashed border-pronote-border/30 pointer-events-none';
+                    col.appendChild(halfLine);
+                }
+            }
+
+            // Si aucune donnée pour Maxime en Semaine A
+            if (!hasData && events.length === 0) {
+                const emptyBanner = document.createElement('div');
+                emptyBanner.className = 'absolute inset-3 rounded-xl border border-dashed border-amber-500/40 bg-amber-500/5 flex flex-col items-center justify-center text-center p-4 z-10';
+                emptyBanner.innerHTML = `
+                    <i data-lucide="calendar-off" class="w-8 h-8 text-amber-400 mb-2"></i>
+                    <p class="text-xs sm:text-sm font-semibold text-amber-200">Emploi du temps Semaine A non renseigné</p>
+                    <p class="text-[11px] text-gray-400 mt-1 max-w-[200px]">Les captures fournies pour la Semaine A concernent uniquement le Profil 2.</p>
+                    <button onclick="openModal('${personKey}')" class="mt-3 text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 px-3 py-1.5 rounded-lg transition">
+                        + Ajouter un cours à Maxime
+                    </button>
+                `;
+                col.appendChild(emptyBanner);
+                return;
+            }
+
+            // 2. Surbrillance verte des créneaux communs (Overlaps)
+            overlaps.forEach(ov => {
+                const top = (ov.start - START_HOUR * 60) * PX_PER_MIN;
+                const height = (ov.end - ov.start) * PX_PER_MIN;
+                const ovDiv = document.createElement('div');
+                ovDiv.style.top = `${top}px`;
+                ovDiv.style.height = `${height}px`;
+                ovDiv.className = 'absolute left-0 right-0 overlap-pattern border-y border-emerald-400/50 z-0 flex items-end justify-end p-1.5 pointer-events-none';
+                ovDiv.innerHTML = `
+                    <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-400/40 backdrop-blur-xs">
+                        ✓ Dispo ensemble (${minutesToTime(ov.start)} - ${minutesToTime(ov.end)})
+                    </span>
+                `;
+                col.appendChild(ovDiv);
+            });
+
+            // 3. Rendu des événements (Cours, Repas, Pas de cours)
+            events.forEach((ev, index) => {
+                const startMins = timeToMinutes(ev.start);
+                const endMins = timeToMinutes(ev.end);
+                const top = (startMins - START_HOUR * 60) * PX_PER_MIN;
+                const height = Math.max((endMins - startMins) * PX_PER_MIN, 28);
+
+                const card = document.createElement('div');
+                card.style.top = `${top}px`;
+                card.style.height = `${height}px`;
+                card.onclick = () => openEditModal(personKey, index);
+
+                if (ev.type === 'meal' || ev.type === 'free') {
+                    // Style "Pas de cours" ou "Pause repas" fidèle à Pronote
+                    card.className = `absolute left-1.5 right-1.5 rounded-lg px-2 py-1 cursor-pointer transition hover:brightness-125 z-10 flex items-center gap-2 border ${
+                        ev.type === 'meal'
+                            ? 'bg-gray-800/70 border-gray-600/40 meal-pattern text-gray-300'
+                            : 'bg-gray-800/50 border-dashed border-gray-600/50 text-gray-400'
+                    }`;
+                    const iconName = ev.type === 'meal' ? 'utensils' : 'coffee';
+                    card.innerHTML = `
+                        <div class="w-1 self-stretch rounded-full bg-gray-500 shrink-0"></div>
+                        <i data-lucide="${iconName}" class="w-3.5 h-3.5 text-gray-400 shrink-0"></i>
+                        <div class="min-w-0 flex-1 flex items-center justify-between gap-1">
+                            <span class="text-[11px] sm:text-xs italic truncate">${ev.subject}</span>
+                            <span class="text-[9px] sm:text-[10px] text-gray-400 shrink-0">${ev.start.replace(':', 'h')} - ${ev.end.replace(':', 'h')}</span>
+                        </div>
+                    `;
+                } else {
+                    // Style Cours Pronote avec barre verticale colorée à gauche
+                    card.className = 'absolute left-1.5 right-1.5 bg-[#22262d]/95 hover:bg-[#2a2f38] border border-white/10 rounded-lg px-2 py-1.5 cursor-pointer transition shadow-sm z-10 flex gap-2 overflow-hidden group';
+                    
+                    const isCompact = height < 52;
+                    card.innerHTML = `
+                        <div class="w-1.5 self-stretch rounded-full shrink-0" style="background-color: ${ev.color || '#10b981'}"></div>
+                        <div class="min-w-0 flex-1 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-start justify-between gap-1">
+                                    <span class="text-[10px] sm:text-xs font-bold text-white leading-tight uppercase truncate">
+                                        ${ev.subject}
+                                    </span>
+                                    <span class="text-[9px] sm:text-[10px] font-semibold text-gray-400 shrink-0">
+                                        ${ev.start.replace(':', 'h')}-${ev.end.replace(':', 'h')}
+                                    </span>
+                                </div>
+                                ${!isCompact && ev.teacher ? `<div class="text-[10px] sm:text-[11px] text-gray-300 truncate mt-0.5">${ev.teacher}</div>` : ''}
+                            </div>
+                            <div class="flex items-center justify-between gap-1 mt-auto">
+                                ${ev.room ? `<span class="text-[10px] font-medium text-gray-400 truncate">${ev.room}</span>` : '<span></span>'}
+                                ${ev.badge ? `<span class="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 truncate">${ev.badge}</span>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                col.appendChild(card);
+            });
+
+            // 4. Indicateur de fin de journée (ex: Mercredi 12h05, Vendredi 13h05)
+            const courseEvents = events.filter(e => e.type === 'course');
+            if (courseEvents.length > 0) {
+                const lastEnd = Math.max(...courseEvents.map(e => timeToMinutes(e.end)));
+                if (lastEnd < END_HOUR * 60 - 30) {
+                    const top = (lastEnd - START_HOUR * 60) * PX_PER_MIN + 6;
+                    const endTag = document.createElement('div');
+                    endTag.style.top = `${top}px`;
+                    endTag.className = 'absolute left-2 right-2 text-center pointer-events-none z-10';
+                    endTag.innerHTML = `
+                        <span class="inline-flex items-center gap-1 text-[10px] sm:text-xs font-medium text-emerald-400/90 bg-emerald-950/70 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+                            <i data-lucide="check" class="w-3 h-3"></i> Fin des cours à ${minutesToTime(lastEnd)}
+                        </span>
+                    `;
+                    col.appendChild(endTag);
+                }
+            }
+        }
+
+        // Mise à jour de l'encart résumé en haut
+        function renderOverlapSummary(day, overlaps) {
+            const summaryText = document.getElementById('overlapSummaryText');
+            const maximeBadge = document.getElementById('maximeHoursBadge');
+            const p2Badge = document.getElementById('p2HoursBadge');
+
+            // Plages horaires globales de chaque profil
+            const mCourses = day.maxime.filter(e => e.type === 'course');
+            const pCourses = day.profil2.filter(e => e.type === 'course');
+
+            maximeBadge.textContent = mCourses.length > 0
+                ? `${mCourses[0].start.replace(':', 'h')} → ${mCourses[mCourses.length - 1].end.replace(':', 'h')}`
+                : 'Non renseigné';
+
+            p2Badge.textContent = pCourses.length > 0
+                ? `${pCourses[0].start.replace(':', 'h')} → ${pCourses[pCourses.length - 1].end.replace(':', 'h')}`
+                : 'Aucun cours';
+
+            if (!day.hasMaximeData && day.maxime.length === 0) {
+                summaryText.innerHTML = `
+                    <p class="text-amber-300 font-medium">
+                        Données de Maxime manquantes pour la <strong>${day.week}</strong>.
+                    </p>
+                    <p class="text-xs text-gray-400">
+                        Profil 2 est libre : ${getFreeIntervals(day.profil2).map(f => `<strong>${minutesToTime(f.start)} – ${f.isAfterSchool ? 'fin de journée' : minutesToTime(f.end)}</strong>`).join(', ')}.
+                    </p>
+                `;
+                return;
+            }
+
+            if (overlaps.length === 0) {
+                summaryText.innerHTML = `
+                    <p class="text-rose-300 font-semibold">Aucun créneau libre en commun détecté sur cette journée.</p>
+                    <p class="text-xs text-gray-400">Les pauses repas et trous ne se chevauchent pas.</p>
+                `;
+                return;
+            }
+
+            const itemsHtml = overlaps.map(ov => {
+                const startStr = minutesToTime(ov.start);
+                const endStr = ov.isAfterBoth ? 'la fin de journée (18h00)' : minutesToTime(ov.end);
+                const durStr = formatDuration(ov.duration);
+
+                // Détail contextuel pour éclairer les fins de créneaux (ex: Jeudi 13h10-14h40)
+                let note = '';
+                if (!ov.isAfterBoth && !ov.isBeforeBoth) {
+                    const mNext = mCourses.find(c => timeToMinutes(c.start) >= ov.end);
+                    const pNext = pCourses.find(c => timeToMinutes(c.start) >= ov.end);
+                    if (mNext && pNext && mNext.start !== pNext.start) {
+                        if (timeToMinutes(mNext.start) < timeToMinutes(pNext.start)) {
+                            note = `<span class="text-gray-400 text-xs"> (Maxime reprend à ${mNext.start.replace(':', 'h')}, Profil 2 reste libre jusqu'à ${pNext.start.replace(':', 'h')})</span>`;
+                        } else {
+                            note = `<span class="text-gray-400 text-xs"> (Profil 2 reprend à ${pNext.start.replace(':', 'h')}, Maxime reste libre jusqu'à ${mNext.start.replace(':', 'h')})</span>`;
+                        }
+                    }
+                }
+
+                return `
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                            ${ov.isAfterBoth ? `Dès ${startStr}` : `${startStr} – ${endStr}`}
+                        </span>
+                        <span class="text-xs text-emerald-100/90 font-medium">(${durStr})</span>
+                        ${note}
+                    </div>
+                `;
+            }).join('');
+
+            summaryText.innerHTML = itemsHtml;
+        }
+
+        // Rendu principal
+        function renderAll() {
+            const day = scheduleData[currentDayIndex];
+            document.getElementById('currentDayTitle').textContent = day.fullTitle;
+            document.getElementById('weekBadge').textContent = day.week;
+            document.getElementById('currentDaySubtitle').textContent = (day.hasMaximeData || day.maxime.length > 0)
+                ? `${day.week} • Cliquez sur un créneau pour le modifier`
+                : `${day.week} • Profil 2 uniquement (ajoutez les cours de Maxime)`;
+
+            const overlaps = (day.hasMaximeData || day.maxime.length > 0)
+                ? computeCommonFreeSlots(day.maxime, day.profil2)
+                : [];
+
+            renderDayTabs();
+            renderTimeAxis();
+            renderOverlapSummary(day, overlaps);
+            renderColumn('colMaxime', day.maxime, 'maxime', overlaps, day.hasMaximeData);
+            renderColumn('colProfil2', day.profil2, 'profil2', overlaps, true);
+
+            lucide.createIcons();
+        }
+
+        function changeDay(delta) {
+            currentDayIndex = (currentDayIndex + delta + scheduleData.length) % scheduleData.length;
+            renderAll();
+        }
+
+        // --- GESTION DE LA MODALE D'AJOUT / ÉDITION ---
+        function openModal(defaultPerson = 'maxime') {
+            document.getElementById('editIndex').value = '-1';
+            document.getElementById('modalTitle').innerHTML = `<i data-lucide="calendar-plus" class="w-5 h-5 text-emerald-400"></i><span>Ajouter un créneau (${scheduleData[currentDayIndex].fullTitle})</span>`;
+            document.getElementById('personSelect').value = defaultPerson;
+            document.getElementById('startTime').value = '10:10';
+            document.getElementById('endTime').value = '12:05';
+            document.getElementById('typeSelect').value = 'course';
+            document.getElementById('subjectInput').value = '';
+            document.getElementById('teacherInput').value = '';
+            document.getElementById('roomInput').value = '';
+            document.getElementById('deleteBtn').classList.add('hidden');
+            toggleCourseFields();
+            document.getElementById('courseModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function openEditModal(personKey, index) {
+            const ev = scheduleData[currentDayIndex][personKey][index];
+            document.getElementById('editIndex').value = index;
+            document.getElementById('modalTitle').innerHTML = `<i data-lucide="edit-3" class="w-5 h-5 text-emerald-400"></i><span>Modifier le créneau</span>`;
+            document.getElementById('personSelect').value = personKey;
+            document.getElementById('startTime').value = ev.start;
+            document.getElementById('endTime').value = ev.end;
+            document.getElementById('typeSelect').value = ev.type;
+            document.getElementById('subjectInput').value = ev.subject;
+            document.getElementById('teacherInput').value = ev.teacher || '';
+            document.getElementById('roomInput').value = ev.room || '';
+            if (ev.color) document.getElementById('colorSelect').value = ev.color;
+            document.getElementById('deleteBtn').classList.remove('hidden');
+            toggleCourseFields();
+            document.getElementById('courseModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('courseModal').classList.add('hidden');
+        }
+
+        function toggleCourseFields() {
+            const type = document.getElementById('typeSelect').value;
+            const fields = document.getElementById('courseDetailsFields');
+            if (type === 'course') {
+                fields.classList.remove('hidden');
+            } else {
+                fields.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('typeSelect').addEventListener('change', toggleCourseFields);
+
+        function saveCourse(e) {
+            e.preventDefault();
+            const personKey = document.getElementById('personSelect').value;
+            const editIndex = parseInt(document.getElementById('editIndex').value, 10);
+            const start = document.getElementById('startTime').value;
+            const end = document.getElementById('endTime').value;
+            const type = document.getElementById('typeSelect').value;
+
+            if (timeToMinutes(end) <= timeToMinutes(start)) {
+                showToast("L'heure de fin doit être après l'heure de début.");
+                return;
+            }
+
+            let subject = document.getElementById('subjectInput').value.trim();
+            if (type === 'meal') subject = 'Pause repas';
+            if (type === 'free') subject = 'Pas de cours';
+            if (type === 'course' && !subject) subject = 'COURS';
+
+            const newEvent = {
+                start,
+                end,
+                type,
+                subject,
+                teacher: type === 'course' ? document.getElementById('teacherInput').value.trim() : '',
+                room: type === 'course' ? document.getElementById('roomInput').value.trim() : '',
+                color: type === 'course' ? document.getElementById('colorSelect').value : '#6b7280'
+            };
+
+            const day = scheduleData[currentDayIndex];
+            if (personKey === 'maxime') day.hasMaximeData = true;
+
+            if (editIndex >= 0) {
+                day[personKey][editIndex] = newEvent;
+            } else {
+                day[personKey].push(newEvent);
+            }
+
+            day[personKey].sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+            persistData();
+            closeModal();
+            renderAll();
+            showToast('Emploi du temps mis à jour !');
+        }
+
+        function deleteCourse() {
+            const personKey = document.getElementById('personSelect').value;
+            const editIndex = parseInt(document.getElementById('editIndex').value, 10);
+            if (editIndex >= 0) {
+                scheduleData[currentDayIndex][personKey].splice(editIndex, 1);
+                persistData();
+                closeModal();
+                renderAll();
+                showToast('Créneau supprimé.');
+            }
+        }
+
+        function persistData() {
+            localStorage.setItem('pronote_sync_data', JSON.stringify(scheduleData));
+        }
+
+        function resetData() {
+            scheduleData = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+            localStorage.removeItem('pronote_sync_data');
+            renderAll();
+            showToast('Données Pronote restaurées.');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        // Initialisation au chargement
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+        });
+    </script>
+</body>
+</html>
+```
